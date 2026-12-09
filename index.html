@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Música Cristiana</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1e3a8a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  body { margin:0; font-family:Arial,sans-serif; background:#0f172a; color:#fff; padding-bottom:150px; }
+  header { padding:16px; text-align:center; background:#1e3a8a; }
+  h1 { margin:0; font-size:22px; }
+  .item { padding:14px 16px; border-bottom:1px solid #1e293b; cursor:pointer; }
+  .item small { color:#94a3b8; }
+  .item.activo { background:#1e293b; border-left:4px solid #f59e0b; }
+  .barra { position:fixed; bottom:0; left:0; right:0; background:#1e3a8a; padding:12px 16px; }
+  #actual { text-align:center; font-size:14px; margin-bottom:8px; }
+  #prog { width:100%; }
+  .ctl { display:flex; justify-content:center; gap:24px; margin-top:6px; }
+  .ctl button { background:none; border:none; color:#fff; font-size:30px; cursor:pointer; }
+</style>
+</head>
+<body>
+<header><h1>🎵 Música Cristiana</h1></header>
+<div id="lista"></div>
+
+<div class="barra">
+  <div id="actual">Elige una canción</div>
+  <input type="range" id="prog" value="0" min="0" max="100">
+  <div class="ctl">
+    <button id="ant">⏮</button>
+    <button id="pp">▶</button>
+    <button id="sig">⏭</button>
+  </div>
+</div>
+<audio id="audio"></audio>
+
+<script>
+  // AQUÍ VAN TUS CANCIONES (las agregamos en un paso más adelante)
+  const canciones = [
+    { titulo: "Canción de prueba 1", artista: "Artista 1", archivo: "musica/cancion1.mp3", licencia: "CC BY 4.0" },
+    { titulo: "Canción de prueba 2", artista: "Artista 2", archivo: "musica/cancion2.mp3", licencia: "CC BY-SA 4.0" }
+  ];
+
+  const audio = document.getElementById("audio");
+  const lista = document.getElementById("lista");
+  const actual = document.getElementById("actual");
+  const prog = document.getElementById("prog");
+  const pp = document.getElementById("pp");
+  let i = -1;
+
+  canciones.forEach((c, n) => {
+    const d = document.createElement("div");
+    d.className = "item";
+    d.innerHTML = "<b>" + c.titulo + "</b><br><small>" + c.artista + " · " + c.licencia + "</small>";
+    d.onclick = () => tocar(n);
+    lista.appendChild(d);
+  });
+
+  function tocar(n) {
+    i = n;
+    audio.src = canciones[n].archivo;
+    audio.play();
+    actual.textContent = canciones[n].titulo + " — " + canciones[n].artista;
+    document.querySelectorAll(".item").forEach((el, k) => el.classList.toggle("activo", k === n));
+    if ("mediaSession" in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: canciones[n].titulo, artist: canciones[n].artista });
+      navigator.mediaSession.setActionHandler("nexttrack", sig);
+      navigator.mediaSession.setActionHandler("previoustrack", ant);
+      navigator.mediaSession.setActionHandler("play", () => audio.play());
+      navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+    }
+  }
+
+  function sig() { tocar((i + 1) % canciones.length); }
+  function ant() { tocar((i - 1 + canciones.length) % canciones.length); }
+
+  pp.onclick = () => {
+    if (i === -1) { tocar(0); return; }
+    audio.paused ? audio.play() : audio.pause();
+  };
+  document.getElementById("sig").onclick = sig;
+  document.getElementById("ant").onclick = ant;
+
+  audio.onplay = () => pp.textContent = "⏸";
+  audio.onpause = () => pp.textContent = "▶";
+  audio.onended = sig;
+  audio.ontimeupdate = () => {
+    prog.value = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
+  };
+  prog.oninput = () => {
+    if (audio.duration) audio.currentTime = (prog.value / 100) * audio.duration;
+  };
+
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
